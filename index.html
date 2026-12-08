@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Storyforge</title>
+<meta name="theme-color" content="#0f1117">
+<meta name="description" content="Interaktive KI-Geschichten und Rollenspiele – kostenlos, privat, ohne Abo.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Storyforge">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#0f1117;--panel:#171a23;--panel2:#1d212c;--line:#272c3a;--text:#e6e8ee;--muted:#8b93a7;--accent:#8b7cf6;--accent2:#6d5ef0;--danger:#e5566d}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent2);border-color:var(--accent2);color:#fff}
+button.danger{color:var(--danger)}
+button:disabled{opacity:.45;cursor:default}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
+label{display:block;margin:12px 0 4px;color:var(--muted);font-size:13px}
+#app{display:flex;height:100%}
+#side{width:270px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px;gap:10px;flex-shrink:0}
+#side h1{margin:0 0 4px;font-size:19px;letter-spacing:.3px}
+#charList{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+#charList li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+#charList li:hover{background:var(--panel2)}
+#charList li.on{background:var(--panel2);border-color:var(--accent)}
+#charList .em{font-size:22px}
+#charList .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+#chatHead{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+#chatTitle{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menuBtn{display:none}
+#log{flex:1;overflow:auto;padding:18px 16px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.msg{display:flex;gap:10px;max-width:820px;width:100%;margin:0 auto}
+.msg .av{font-size:24px;line-height:1.2;flex-shrink:0}
+.bubble{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;overflow-wrap:anywhere}
+.msg.user{flex-direction:row-reverse}
+.msg.user .bubble{background:#242047;border-color:#3a3480}
+.msg.user .av{display:none}
+.bubble i{color:#c9c2ff}
+.note{max-width:820px;width:100%;margin:0 auto;color:var(--muted);font-size:13px;border-left:3px solid var(--accent);padding:4px 10px;white-space:pre-wrap}
+.note.err{border-color:var(--danger);color:#ffb3bf}
+#bar{display:flex;gap:6px;padding:6px 16px 0;max-width:852px;width:100%;margin:0 auto}
+#bar button{font-size:13px;padding:4px 10px}
+#form{display:flex;gap:8px;padding:8px 16px 16px;max-width:852px;width:100%;margin:0 auto}
+#input{resize:none;max-height:180px;min-height:42px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(520px,94vw);max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog h2{margin:0 0 4px;font-size:18px}
+.row{display:flex;gap:8px;margin-top:16px;justify-content:flex-end;flex-wrap:wrap}
+.hint{color:var(--muted);font-size:13px;margin-top:6px}
+.memItem{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.memItem span{flex:1}
+@media(max-width:760px){
+ #side{position:fixed;z-index:5;left:0;top:0;bottom:0;transform:translateX(-100%);transition:transform .2s}
+ #side.open{transform:none}
+ #menuBtn{display:inline-block}
+}
+</style>
+</head>
+<body>
+<div id="app">
+ <aside id="side">
+  <h1>⚒ Storyforge</h1>
+  <button id="newChar" class="primary">+ Neuer Charakter</button>
+  <ul id="charList"></ul>
+  <button id="openSettings">⚙ Einstellungen</button>
+ </aside>
+ <main>
+  <header id="chatHead">
+   <button id="menuBtn">☰</button>
+   <span id="chatTitle"></span>
+   <button id="memBtn">🧠 Gedächtnis</button>
+   <button id="editBtn">✎ Charakter</button>
+  </header>
+  <div id="log"></div>
+  <div id="bar">
+   <button id="retryBtn" title="Letzte Antwort neu generieren">↻ Neu</button>
+   <button id="undoBtn" title="Letzten Zug zurücknehmen">↶ Zurück</button>
+   <button id="stopBtn" title="Generierung stoppen" disabled>⏹ Stopp</button>
+  </div>
+  <form id="form">
+   <textarea id="input" rows="1" placeholder="Schreibe deinen Zug … ( /help für Befehle, (OOC: …) für Regieanweisungen )"></textarea>
+   <button id="send" class="primary" type="submit">Senden</button>
+  </form>
+ </main>
+</div>
+
+<dialog id="dSettings">
+ <form method="dialog" id="fSettings">
+  <h2>Einstellungen</h2>
+  <label>KI-Anbieter</label>
+  <select id="sPreset"></select>
+  <div class="hint" id="sHint"></div>
+  <label>Server-URL (OpenAI-kompatibel)</label>
+  <input id="sUrl" placeholder="https://…/v1">
+  <label>Modell</label>
+  <input id="sModel">
+  <label>API-Key (bleibt nur in deinem Browser)</label>
+  <input id="sKey" type="password" autocomplete="off">
+  <label>Antwortlänge</label>
+  <select id="sLen"><option value="short">Kurz</option><option value="medium">Mittel</option><option value="long">Lang</option></select>
+  <label>Kreativität (Temperatur): <span id="sTempV"></span></label>
+  <input id="sTemp" type="range" min="0" max="1.5" step="0.05">
+  <label>Wie viele letzte Nachrichten sieht die KI?</label>
+  <input id="sHist" type="number" min="4" max="200">
+  <div class="row" style="justify-content:flex-start">
+   <button type="button" id="expBtn">Daten exportieren</button>
+   <button type="button" id="impBtn">Importieren</button>
+   <input id="impFile" type="file" accept="application/json" hidden>
+  </div>
+  <div class="row">
+   <button value="cancel">Abbrechen</button>
+   <button value="ok" class="primary" id="sSave">Speichern</button>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="dChar">
+ <form method="dialog" id="fChar">
+  <h2 id="cTitle">Charakter</h2>
+  <label>Name</label>
+  <input id="cName" required>
+  <label>Emoji / Avatar</label>
+  <input id="cEmoji" maxlength="4">
+  <label>Beschreibung / Persönlichkeit / Welt (das ist der „System-Prompt“)</label>
+  <textarea id="cPersona" rows="6"></textarea>
+  <label>Erste Nachricht (Begrüßung / Szenenstart)</label>
+  <textarea id="cGreet" rows="4"></textarea>
+  <div class="row">
+   <button type="button" id="cDel" class="danger">Löschen</button>
+   <button value="cancel">Abbrechen</button>
+   <button value="ok" class="primary" id="cSave">Speichern</button>
+  </div>
+ </form>
+</dialog>
+
+<dialog id="dMem">
+ <form method="dialog">
+  <h2>Gedächtnis</h2>
+  <div class="hint">Alles hier merkt sich die KI dauerhaft – auch wenn der Chat lang wird.</div>
+  <div id="memList"></div>
+  <label>Neue Erinnerung</label>
+  <div style="display:flex;gap:8px"><input id="memNew" placeholder="z. B. Der Held hat Angst vor Wasser."><button type="button" id="memAdd">+</button></div>
+  <div class="row"><button value="ok" class="primary">Fertig</button></div>
+ </form>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const KEY = 'storyforge.v1';
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const PRESETS = {
+  ollama: {label:'Ollama (lokal, komplett gratis)', url:'http://localhost:11434/v1', model:'llama3.1',
+    hint:'Installiere Ollama (ollama.com), lade ein Modell mit „ollama pull llama3.1“ und starte Ollama mit der Umgebungsvariable OLLAMA_ORIGINS=*, damit diese Seite zugreifen darf. Kein Account, keine Kosten, läuft offline.'},
+  openrouter: {label:'OpenRouter (Gratis-Modelle)', url:'https://openrouter.ai/api/v1', model:'meta-llama/llama-3.3-70b-instruct:free',
+    hint:'Kostenlosen Account anlegen, API-Key erzeugen und ein Modell mit der Endung „:free“ wählen. Gratis-Kontingente sind begrenzt, Modellnamen ändern sich – bei Fehlern das Modell anpassen.'},
+  groq: {label:'Groq (Gratis-Kontingent)', url:'https://api.groq.com/openai/v1', model:'llama-3.3-70b-versatile',
+    hint:'Kostenlosen API-Key auf console.groq.com erzeugen. Gratis-Nutzung mit Tageslimits. Modellnamen ggf. anpassen.'},
+  gemini: {label:'Google Gemini (Gratis-Kontingent)', url:'https://generativelanguage.googleapis.com/v1beta/openai', model:'gemini-2.0-flash',
+    hint:'Kostenlosen API-Key in Google AI Studio erzeugen. Gratis-Nutzung mit Limits. Modellnamen ggf. anpassen.'},
+  custom: {label:'Eigener OpenAI-kompatibler Server', url:'', model:'', hint:'Beliebiger Server mit /chat/completions-Schnittstelle (z. B. LM Studio, llama.cpp, vLLM).'}
+};
+const LEN = {
+  short: {words:80, max:350},
+  medium: {words:170, max:700},
+  long: {words:350, max:1400}
+};
+
+function sampleChar() {
+  const greeting = '*Staub tanzt im Licht der Bibliothekslampen. Hinter einem Berg schiefer Bücherstapel hebt eine Frau mit Tintenfingern den Kopf.*\n\n„Oh. Ein Besucher. Die Tür war eigentlich verriegelt … Sag mir, suchst du ein Buch – oder suchst du Ärger?“';
+  return {id: uid(), name: 'Mira, die Archivarin', emoji: '📚',
+    persona: 'Mira ist die schrullige, scharfsinnige Archivarin einer riesigen, verwunschenen Bibliothek, in der manche Bücher lebendig sind. Sie ist neugierig, sarkastisch, aber im Kern warmherzig. Sie hütet ein Geheimnis über das verbotene Regal im Keller. Die Geschichte ist ein Fantasy-Abenteuer mit Humor und Rätseln.',
+    greeting, memories: [], messages: [{role:'assistant', content: greeting}]};
+}
+function defaults() {
+  const c = sampleChar();
+  return {settings:{preset:'ollama', baseUrl:PRESETS.ollama.url, model:PRESETS.ollama.model, apiKey:'', length:'medium', temperature:0.9, history:40}, active:c.id, chars:[c]};
+}
+let state;
+try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
+if (!state || !Array.isArray(state.chars) || !state.chars.length || !state.settings) state = defaults();
+if (!state.chars.find(c => c.id === state.active)) state.active = state.chars[0].id;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+const cur = () => state.chars.find(c => c.id === state.active);
+
+let busy = false, abortCtl = null, editingId = null;
+
+const esc = t => t.replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>').replace(/\n/g,'<br>');
+
+/* ---------- Rendering ---------- */
+function renderChars() {
+  const ul = $('#charList'); ul.innerHTML = '';
+  state.chars.forEach(c => {
+    const li = document.createElement('li');
+    if (c.id === state.active) li.className = 'on';
+    li.innerHTML = '<span class="em">' + esc(c.emoji || '🙂') + '</span><span class="nm">' + esc(c.name) + '</span>';
+    li.onclick = () => { if (busy) return; state.active = c.id; save(); renderAll(); $('#side').classList.remove('open'); };
+    ul.appendChild(li);
+  });
+}
+function addMsgEl(m) {
+  const c = cur();
+  const d = document.createElement('div');
+  d.className = 'msg ' + m.role;
+  d.innerHTML = '<div class="av">' + esc(c.emoji || '🙂') + '</div><div class="bubble">' + fmt(m.content || '…') + '</div>';
+  $('#log').appendChild(d);
+  return d;
+}
+function renderLog() {
+  const log = $('#log'); log.innerHTML = '';
+  cur().messages.forEach(addMsgEl);
+  log.scrollTop = log.scrollHeight;
+}
+function renderHead() { const c = cur(); $('#chatTitle').textContent = (c.emoji || '') + ' ' + c.name; }
+function renderAll() { renderChars(); renderHead(); renderLog(); setBusy(busy); }
+function notice(text, err) {
+  const d = document.createElement('div');
+  d.className = 'note' + (err ? ' err' : '');
+  d.textContent = text;
+  const log = $('#log'); log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+function setBusy(b) {
+  busy = b;
+  $('#send').disabled = b; $('#retryBtn').disabled = b; $('#undoBtn').disabled = b; $('#stopBtn').disabled = !b;
+}
+
+/* ---------- Prompt ---------- */
+function buildMessages(c) {
+  const s = state.settings, L = LEN[s.length] || LEN.medium;
+  const mem = c.memories.length ? '\n\nWICHTIGE ERINNERUNGEN (immer beachten):\n' + c.memories.map(m => '- ' + m).join('\n') : '';
+  const sys = 'Du bist Erzähler und Mitspieler in einer interaktiven Geschichte (Rollenspiel/Interactive Fiction). ' +
+    'Du spielst die Figur „' + c.name + '“ und alle Nebenfiguren und beschreibst die Welt.\n\n' +
+    'CHARAKTER UND WELT:\n' + (c.persona || '(frei erfunden)') + mem + '\n\n' +
+    'REGELN:\n' +
+    '- Antworte in der Sprache des Spielers.\n' +
+    '- Schreibe lebendig und im Stil eines Romans; Handlungen und Beschreibungen in *Sternchen*, wörtliche Rede in „Anführungszeichen“.\n' +
+    '- Handle und entscheide niemals für den Spieler; lass ihm Raum für den nächsten Zug.\n' +
+    '- Bleibe in der Rolle und treibe die Geschichte aktiv voran.\n' +
+    '- Nachrichten in der Form (OOC: …) sind Regieanweisungen des Spielers außerhalb der Geschichte. Befolge sie, ohne darüber zu sprechen, und erzähle direkt in der neuen Richtung weiter.\n' +
+    '- Ziel-Länge deiner Antwort: ca. ' + L.words + ' Wörter.';
+  const hist = c.messages.filter(m => m.content).slice(-Math.max(4, +s.history || 40));
+  return [{role:'system', content: sys}, ...hist.map(m => ({role: m.role, content: m.content}))];
+}
+
+/* ---------- API (OpenAI-kompatibel, Streaming) ---------- */
+async function streamChat(messages, onToken, signal) {
+  const s = state.settings, L = LEN[s.length] || LEN.medium;
+  const headers = {'Content-Type': 'application/json'};
+  if (s.apiKey) headers.Authorization = 'Bearer ' + s.apiKey;
+  const res = await fetch(s.baseUrl.replace(/\/+$/, '') + '/chat/completions', {
+    method: 'POST', headers, signal,
+    body: JSON.stringify({model: s.model, messages, stream: true, temperature: +s.temperature, max_tokens: L.max})
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => '');
+    throw new Error('Fehler ' + res.status + (t ? ': ' + t.slice(0, 300) : ''));
+  }
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, {stream: true});
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const d = line.slice(5).trim();
+      if (d === '[DONE]') return;
+      try {
+        const j = JSON.parse(d);
+        const t = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+        if (t) onToken(t);
+      } catch (e) {}
+    }
+  }
+}
+
+async function generate() {
+  const c = cur();
+  const msg = {role: 'assistant', content: ''};
+  c.messages.push(msg);
+  const el = addMsgEl(msg);
+  const bubble = el.querySelector('.bubble');
+  const log = $('#log'); log.scrollTop = log.scrollHeight;
+  setBusy(true);
+  abortCtl = new AbortController();
+  try {
+    await streamChat(buildMessages({...c, messages: c.messages.slice(0, -1)}), t => {
+      msg.content += t;
+      bubble.innerHTML = fmt(msg.content);
+      log.scrollTop = log.scrollHeight;
+    }, abortCtl.signal);
+  } catch (e) {
+    if (e.name !== 'AbortError') {
+      let m = e.message || String(e);
+      if (e instanceof TypeError) m = 'Keine Verbindung zum KI-Server. Läuft Ollama / stimmt die URL? Bei Ollama: OLLAMA_ORIGINS=* setzen. (' + m + ')';
+      if (!msg.content) { c.messages.pop(); el.remove(); }
+      notice(m, true);
+    }
+  }
+  if (!msg.content && c.messages[c.messages.length - 1] === msg) { c.messages.pop(); el.remove(); }
+  abortCtl = null;
+  setBusy(false);
+  save();
+}
+
+/* ---------- Eingabe & Befehle ---------- */
+const HELP = 'Befehle:\n' +
+  '/memory <Text> – Erinnerung speichern\n' +
+  '/forget <Nr> – Erinnerung löschen (Nummer aus /memories)\n' +
+  '/memories – Erinnerungen anzeigen\n' +
+  '/length short|medium|long – Antwortlänge\n' +
+  '/scene <Text> – Geschichte in eine Richtung lenken\n' +
+  '/retry – letzte Antwort neu generieren\n' +
+  '/undo – letzten Zug zurücknehmen\n' +
+  '/clear – Chat neu starten\n\n' +
+  'Außerdem: (OOC: Mach es spannender) als Regieanweisung an die KI.';
+
+async function submit(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  if (text[0] === '/') return command(text);
+  cur().messages.push({role: 'user', content: text});
+  save(); addMsgEl({role: 'user', content: text});
+  await generate();
+}
+async function command(text) {
+  const [cmd, ...rest] = text.split(/\s+/); const arg = rest.join(' ').trim();
+  const c = cur();
+  switch (cmd.toLowerCase()) {
+    case '/help': notice(HELP); break;
+    case '/memory':
+      if (!arg) return notice('Nutzung: /memory <Text>', true);
+      c.memories.push(arg); save(); notice('🧠 Gemerkt: ' + arg); break;
+    case '/memories':
+      notice(c.memories.length ? c.memories.map((m, i) => (i + 1) + '. ' + m).join('\n') : 'Noch keine Erinnerungen.'); break;
+    case '/forget': {
+      const n = parseInt(arg, 10) - 1;
+      if (!(n >= 0 && n < c.memories.length)) return notice('Nutzung: /forget <Nr>', true);
+      const [r] = c.memories.splice(n, 1); save(); notice('Vergessen: ' + r); break;
+    }
+    case '/length':
+      if (!LEN[arg]) return notice('Nutzung: /length short|medium|long', true);
+      state.settings.length = arg; save(); notice('Antwortlänge: ' + arg); break;
+    case '/scene':
+      if (!arg) return notice('Nutzung: /scene <Text>', true);
+      return submit('(OOC: Lenke die Geschichte in diese Richtung: ' + arg + ')');
+    case '/retry': return retry();
+    case '/undo': return undo();
+    case '/clear':
+      if (!confirm('Chat wirklich neu starten?')) return;
+      c.messages = c.greeting ? [{role: 'assistant', content: c.greeting}] : [];
+      save(); renderLog(); break;
+    default: notice('Unbekannter Befehl. /help zeigt alle Befehle.', true);
+  }
+}
+async function retry() {
+  if (busy) return;
+  const c = cur(), last = c.messages[c.messages.length - 1];
+  if (!last || last.role !== 'assistant' || c.messages.length < 2) return notice('Nichts zum Neu-Generieren.');
+  c.messages.pop(); save(); renderLog(); await generate();
+}
+function undo() {
+  if (busy) return;
+  const c = cur();
+  if (c.messages.length && c.messages[c.messages.length - 1].role === 'assistant') c.messages.pop();
+  if (c.messages.length && c.messages[c.messages.length - 1].role === 'user') c.messages.pop();
+  save(); renderLog();
+}
+
+/* ---------- Dialoge ---------- */
+function openCharDialog(id) {
+  editingId = id;
+  const c = id ? state.chars.find(x => x.id === id) : null;
+  $('#cTitle').textContent = c ? 'Charakter bearbeiten' : 'Neuer Charakter';
+  $('#cName').value = c ? c.name : '';
+  $('#cEmoji').value = c ? c.emoji : '🙂';
+  $('#cPersona').value = c ? c.persona : '';
+  $('#cGreet').value = c ? c.greeting : '';
+  $('#cDel').style.display = c && state.chars.length > 1 ? '' : 'none';
+  $('#dChar').showModal();
+}
+$('#fChar').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value !== 'ok') return;
+  const name = $('#cName').value.trim(); if (!name) return;
+  const data = {name, emoji: $('#cEmoji').value.trim() || '🙂', persona: $('#cPersona').value.trim(), greeting: $('#cGreet').value.trim()};
+  if (editingId) Object.assign(state.chars.find(x => x.id === editingId), data);
+  else {
+    const c = {id: uid(), ...data, memories: [], messages: data.greeting ? [{role: 'assistant', content: data.greeting}] : []};
+    state.chars.push(c); state.active = c.id;
+  }
+  save(); renderAll();
+});
+$('#cDel').onclick = () => {
+  if (!editingId || !confirm('Charakter samt Chat löschen?')) return;
+  state.chars = state.chars.filter(x => x.id !== editingId);
+  state.active = state.chars[0].id; save(); $('#dChar').close(); renderAll();
+};
+
+function renderMem() {
+  const box = $('#memList'); box.innerHTML = '';
+  const c = cur();
+  if (!c.memories.length) box.innerHTML = '<div class="hint" style="margin-top:12px">Noch keine Erinnerungen.</div>';
+  c.memories.forEach((m, i) => {
+    const d = document.createElement('div'); d.className = 'memItem';
+    d.innerHTML = '<span>' + esc(m) + '</span>';
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = '✕'; b.className = 'danger';
+    b.onclick = () => { c.memories.splice(i, 1); save(); renderMem(); };
+    d.appendChild(b); box.appendChild(d);
+  });
+}
+function addMem() {
+  const v = $('#memNew').value.trim(); if (!v) return;
+  cur().memories.push(v); $('#memNew').value = ''; save(); renderMem();
+}
+$('#memAdd').onclick = addMem;
+$('#memNew').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addMem(); } });
+
+function fillPresets() {
+  const sel = $('#sPreset'); sel.innerHTML = '';
+  Object.entries(PRESETS).forEach(([k, p]) => { const o = document.createElement('option'); o.value = k; o.textContent = p.label; sel.appendChild(o); });
+}
+function openSettings() {
+  const s = state.settings;
+  $('#sPreset').value = s.preset; $('#sHint').textContent = (PRESETS[s.preset] || PRESETS.custom).hint;
+  $('#sUrl').value = s.baseUrl; $('#sModel').value = s.model; $('#sKey').value = s.apiKey;
+  $('#sLen').value = s.length; $('#sTemp').value = s.temperature; $('#sTempV').textContent = s.temperature;
+  $('#sHist').value = s.history;
+  $('#dSettings').showModal();
+}
+$('#sPreset').onchange = () => {
+  const p = PRESETS[$('#sPreset').value];
+  $('#sHint').textContent = p.hint;
+  if ($('#sPreset').value !== 'custom') { $('#sUrl').value = p.url; $('#sModel').value = p.model; }
+};
+$('#sTemp').oninput = () => { $('#sTempV').textContent = $('#sTemp').value; };
+$('#fSettings').addEventListener('submit', e => {
+  if (e.submitter && e.submitter.value !== 'ok') return;
+  Object.assign(state.settings, {
+    preset: $('#sPreset').value, baseUrl: $('#sUrl').value.trim(), model: $('#sModel').value.trim(), apiKey: $('#sKey').value.trim(),
+    length: $('#sLen').value, temperature: +$('#sTemp').value, history: Math.max(4, +$('#sHist').value || 40)
+  });
+  save();
+});
+$('#expBtn').onclick = () => {
+  const copy = JSON.parse(JSON.stringify(state)); copy.settings.apiKey = '';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(copy, null, 2)], {type: 'application/json'}));
+  a.download = 'storyforge-backup.json'; a.click(); URL.revokeObjectURL(a.href);
+};
+$('#impBtn').onclick = () => $('#impFile').click();
+$('#impFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (!d.chars || !d.chars.length) throw new Error('ungültig');
+      const key = state.settings.apiKey;
+      state = d; state.settings = Object.assign({}, defaults().settings, d.settings, {apiKey: key});
+      if (!state.chars.find(c => c.id === state.active)) state.active = state.chars[0].id;
+      save(); renderAll(); $('#dSettings').close(); notice('Import erfolgreich.');
+    } catch (err) { alert('Datei konnte nicht importiert werden.'); }
+  };
+  r.readAsText(f); e.target.value = '';
+};
+
+/* ---------- Events ---------- */
+$('#newChar').onclick = () => openCharDialog(null);
+$('#editBtn').onclick = () => openCharDialog(state.active);
+$('#memBtn').onclick = () => { renderMem(); $('#dMem').showModal(); };
+$('#openSettings').onclick = openSettings;
+$('#menuBtn').onclick = () => $('#side').classList.toggle('open');
+$('#retryBtn').onclick = retry;
+$('#undoBtn').onclick = undo;
+$('#stopBtn').onclick = () => { if (abortCtl) abortCtl.abort(); };
+$('#form').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = $('#input').value; $('#input').value = ''; autoGrow();
+  submit(t);
+});
+const inp = $('#input');
+function autoGrow() { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 180) + 'px'; }
+inp.addEventListener('input', autoGrow);
+inp.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#form').requestSubmit(); }
+});
+
+fillPresets();
+renderAll();
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+Storyforge – installierbare App (PWA)
+
+WICHTIG: Installieren geht nur, wenn die Dateien über https:// oder http://localhost geöffnet werden,
+nicht per Doppelklick (file://). Zwei kostenlose Wege:
+
+A) Online hosten (Handy + Desktop, empfohlen)
+   1. Auf app.netlify.com/drop den ganzen Ordner "storyforge-app" hineinziehen
+      (oder GitHub Pages / Cloudflare Pages nutzen).
+   2. Die entstandene https-Adresse öffnen.
+   3. Chrome/Edge: Installieren-Symbol in der Adressleiste.
+      Android Chrome: Menü > "App installieren".
+      iPhone Safari: Teilen > "Zum Home-Bildschirm".
+
+B) Nur lokal am PC
+   1. Im Ordner ein Terminal öffnen und starten:  python -m http.server 8080
+   2. http://localhost:8080 in Chrome oder Edge öffnen und installieren.
+
+KI-Anbieter:
+ - Ollama (lokal): Ollama mit OLLAMA_ORIGINS=* starten. Funktioniert so nur am selben Gerät,
+   auf dem Ollama läuft (also am PC, nicht am Handy).
+ - OpenRouter / Groq / Gemini: kostenlosen API-Key in den Einstellungen eintragen, geht überall.
+
+Deine Chats und der API-Key bleiben nur im Browser dieses Geräts.
