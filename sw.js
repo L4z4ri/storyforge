@@ -1,6 +1,6 @@
 // Storyforge Service Worker: macht die App offline-fähig.
 // KI-Anfragen (andere Hosts, POST) werden nie angefasst oder gespeichert.
-const CACHE = 'storyforge-v1';
+const CACHE = 'storyforge-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 
 self.addEventListener('install', e => {
